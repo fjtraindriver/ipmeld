@@ -1,0 +1,13 @@
+# database files are downloaded at runtime / by scripts/download-data.sh
+data/
+*.xdb
+*.mmdb
+*.mmdb.gz
+
+# build artifacts
+/ipmeld
+*.exe
+dist/
+
+# local env
+.env

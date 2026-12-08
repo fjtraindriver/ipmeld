@@ -1,0 +1,28 @@
+services:
+  ipmeld:
+    build: .
+    # After publishing an image you can switch to:
+    # image: ghcr.io/fjtraindriver/ipmeld:latest
+    container_name: ipmeld
+    restart: unless-stopped
+    environment:
+      # Required for the /v1/admin/* endpoints (reload / manual update).
+      IPMELD_TOKEN: "change-me-to-a-long-random-string"
+      # IPMELD_REQUIRE_TOKEN: "true"   # also require the token for lookups
+      # IPMELD_AUTO_UPDATE: "true"     # default true
+      # IPMELD_UPDATE_INTERVAL: "24h"  # default 24h
+    ports:
+      # Bound to localhost only: expose it publicly through nginx
+      # (see deploy/nginx.conf) instead of publishing the port directly.
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ipmeld-data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 300s  # first boot downloads ~190 MB of databases
+
+volumes:
+  ipmeld-data:
