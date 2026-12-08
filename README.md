@@ -24,16 +24,23 @@ One HTTP API for all your projects, one place that keeps the data up to date. No
 适用场景：登录日志地点、访问统计、异地登录提醒、粗粒度地区判断。
 **不适用**：拿城市/运营商结论做风控拦截等硬决策——所有免费库对机房/云厂商 IP 段的定位都可能漂移，这是数据本身的限制。
 
-### 部署（推荐：Docker Compose）
+### 部署（推荐：Docker Compose，不用 clone 代码）
+
+镜像发布在 GHCR 上，部署只需要仓库里那一个 [docker-compose.yml](docker-compose.yml) 文件（复制到服务器任意目录即可），改掉里面的 `IPMELD_TOKEN` 后：
 
 ```bash
-git clone https://github.com/fjtraindriver/ipmeld.git
-cd ipmeld
-# 改掉 docker-compose.yml 里的 IPMELD_TOKEN
-docker compose up -d
+docker compose up -d   # 拉取 ghcr.io/fjtraindriver/ipmeld:latest 并启动
 ```
 
-就这些。首次启动时服务会自动下载四个数据库文件（约 190 MB）到数据卷里，然后开始对外服务；后续每天自动检查更新。服务只绑在 `127.0.0.1:8080`，对外暴露请走 nginx，仓库里有推荐配置：[deploy/nginx.conf](deploy/nginx.conf)（含 HTTPS、限流、查询缓存、管理端内网限制）。
+就这些。首次启动时服务会自动下载四个数据库文件（约 190 MB）到数据卷里，然后开始对外服务；后续每天自动检查更新；升级服务本身就是 `docker compose pull && docker compose up -d`。服务只绑在 `127.0.0.1:8080`，对外暴露请走 nginx，仓库里有推荐配置：[deploy/nginx.conf](deploy/nginx.conf)（含 HTTPS、限流、查询缓存、管理端内网限制）。
+
+连 compose 都不想用时，一行 `docker run` 也可以：
+
+```bash
+docker run -d --name ipmeld --restart unless-stopped \
+  -p 127.0.0.1:8080:8080 -e IPMELD_TOKEN=your-token \
+  -v ipmeld-data:/data ghcr.io/fjtraindriver/ipmeld:latest
+```
 
 验证：
 
@@ -126,7 +133,11 @@ data/
 
 ## Deployment
 
-The recommended setup is Docker Compose (see above): the service binds to localhost, downloads its databases on first boot, updates them daily, and is meant to sit behind the provided [nginx configuration](deploy/nginx.conf). A single static binary is also available via `make build`.
+The recommended setup is the published GHCR image with Docker Compose (see above) — no source checkout needed: the service binds to localhost, downloads its databases on first boot, updates them daily, and is meant to sit behind the provided [nginx configuration](deploy/nginx.conf). A single static binary is also available via `make build`.
+
+## Publishing images (maintainers)
+
+Images are built by GitHub Actions and pushed to GHCR. The workflow file is kept at [deploy/docker-publish.workflow.yml](deploy/docker-publish.workflow.yml) and must be copied to `.github/workflows/docker-publish.yml` once (via the web UI). After that, pushing a tag such as `v0.1.0` (or running the workflow manually) publishes `ghcr.io/fjtraindriver/ipmeld:<version>` and `:latest` for linux/amd64 and linux/arm64. Set the package visibility to **Public** so deployments can pull anonymously.
 
 ## Attribution & License
 

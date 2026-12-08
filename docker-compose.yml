@@ -1,8 +1,9 @@
 services:
   ipmeld:
-    build: .
-    # After publishing an image you can switch to:
-    # image: ghcr.io/fjtraindriver/ipmeld:latest
+    image: ghcr.io/fjtraindriver/ipmeld:latest
+    # To build from source instead of pulling the published image,
+    # comment the image line above and uncomment:
+    # build: .
     container_name: ipmeld
     restart: unless-stopped
     environment:
