@@ -46,6 +46,9 @@ func TestMergeForeignPrefersDBIP(t *testing.T) {
 		res.Organization != "Google LLC" || res.Source != "dbip" || res.Conflict {
 		t.Fatalf("unexpected merge: %+v", res)
 	}
+	if res.RegionEN != "California" || res.CityEN != "Mountain View" || res.CountryEN != "United States" {
+		t.Fatalf("en fields not filled for foreign result: %+v", res)
+	}
 }
 
 func TestMergeConflictAndPrivate(t *testing.T) {

@@ -113,7 +113,9 @@ func Merge(ip netip.Addr, region *RegionInfo, city *CityInfo, asn *ASNInfo) *Res
 		}
 		res.CountryEN = city.CountryEN
 		res.Region = city.RegionEN
+		res.RegionEN = city.RegionEN
 		res.City = city.CityEN
+		res.CityEN = city.CityEN
 		res.Source = "dbip"
 		if region != nil {
 			if res.Region == "" {
