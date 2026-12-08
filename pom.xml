@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Aggregator POM for JitPack only: JitPack looks for a build file in the
+  repository root. This pom has no parent and no code; it just delegates
+  to the Java client module. The Go service does not use it.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>com.github.fjtraindriver.ipmeld</groupId>
+    <artifactId>ipmeld-parent</artifactId>
+    <version>0.1.0</version>
+    <packaging>pom</packaging>
+    <name>ipmeld-parent</name>
+    <description>Aggregator for the ipmeld Java client (JitPack entry point).</description>
+    <url>https://github.com/fjtraindriver/ipmeld</url>
+
+    <modules>
+        <module>clients/java</module>
+    </modules>
+</project>

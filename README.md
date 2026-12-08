@@ -140,7 +140,7 @@ Spring Boot 项目不必裸调 HTTP：仓库内置客户端 [`clients/java`](cli
 <dependency>
     <groupId>com.github.fjtraindriver.ipmeld</groupId>
     <artifactId>ipmeld-client</artifactId>
-    <version>v0.2.0</version>
+    <version>v0.2.1</version>
 </dependency>
 ```
 

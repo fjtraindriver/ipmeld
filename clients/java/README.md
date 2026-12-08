@@ -24,7 +24,7 @@
 <dependency>
     <groupId>com.github.fjtraindriver.ipmeld</groupId>
     <artifactId>ipmeld-client</artifactId>
-    <version>v0.2.0</version> <!-- 换成你要用的仓库 tag -->
+    <version>v0.2.1</version> <!-- 换成你要用的仓库 tag -->
 </dependency>
 ```
 
