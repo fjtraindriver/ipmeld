@@ -7,7 +7,7 @@
 
 One HTTP API for all your projects, one place that keeps the data up to date. No API keys, no per-query fees, no IP ever leaves your own infrastructure.
 
-[中文说明](#中文说明) · [API](#api) · [Deployment](#deployment)
+[中文说明](#中文说明) · [API](#api) · [Java 客户端](#java-客户端spring-boot-starter) · [Deployment](#deployment)
 
 ---
 
@@ -20,6 +20,7 @@ One HTTP API for all your projects, one place that keeps the data up to date. No
 - **双库融合仲裁**：国内 IP 以 ip2region 为准（省/市/运营商最细），国外 IP 以 DB-IP 为准（国家/州/市/经纬度），ASN/组织来自 DB-IP ASN Lite；两库国家结论不一致时在结果里以 `conflict` 标记，不静默吞掉
 - **自动更新**：服务每天检查一次新版数据，下载后先做样本校验（已知 IP 必须查出预期国家），通过才原子换入并热加载，旧版自动备份可回滚；更新失败继续用旧数据服务，不中断
 - **轻量快速**：Go 单二进制，查询全在本地内存/内存映射完成，单次查询微秒级，服务空载内存约百 MB 量级
+- **现成 Java 客户端**：仓库内置 Spring Boot Starter（见下方 [Java 客户端](#java-客户端spring-boot-starter)），永不抛异常、短超时、本地缓存的降级契约开箱即用，经 JitPack 引入，不必每个项目自己裸调 HTTP
 
 适用场景：登录日志地点、访问统计、异地登录提醒、粗粒度地区判断。
 **不适用**：拿城市/运营商结论做风控拦截等硬决策——所有免费库对机房/云厂商 IP 段的定位都可能漂移，这是数据本身的限制。
@@ -143,7 +144,7 @@ Spring Boot 项目不必裸调 HTTP：仓库内置客户端 [`clients/java`](cli
 </dependency>
 ```
 
-注入 `IpMeldClient` 后调 `lookup(ip)` 即可：**永不抛异常**（服务不可达一律降级为"未知"）、连接 100 ms / 读取 300 ms 短超时、Caffeine 本地缓存，失败不缓存。用量与配置见客户端 README。
+注入 `IpMeldClient` 后调 `lookup(ip)` 即可：**永不抛异常**（服务不可达一律降级为"未知"）、连接 100 ms / 读取 300 ms 短超时、Caffeine 本地缓存，失败不缓存。没有服务的环境（如本地开发）配 `ipmeld.enabled=false` 即切换为空实现，查询一律返回"未知"，Bean 照常存在、业务代码不用改。用量与配置见客户端 README。
 
 ## Deployment
 
