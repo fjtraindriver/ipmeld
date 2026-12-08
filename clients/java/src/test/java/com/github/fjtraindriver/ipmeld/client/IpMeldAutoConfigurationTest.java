@@ -20,9 +20,15 @@ class IpMeldAutoConfigurationTest {
     }
 
     @Test
-    void disabledByProperty() {
+    void disabledRegistersNoOpClient() {
         runner.withPropertyValues("ipmeld.enabled=false")
-                .run(context -> assertThat(context).doesNotHaveBean(IpMeldClient.class));
+                .run(context -> {
+                    assertThat(context).hasSingleBean(IpMeldClient.class);
+                    IpMeldClient client = context.getBean(IpMeldClient.class);
+                    assertThat(client).isInstanceOf(NoOpIpMeldClient.class);
+                    assertThat(client.lookup("8.8.8.8").found()).isFalse();
+                    assertThat(client.lookupBatch(java.util.List.of("8.8.8.8"))).hasSize(1);
+                });
     }
 
     @Test

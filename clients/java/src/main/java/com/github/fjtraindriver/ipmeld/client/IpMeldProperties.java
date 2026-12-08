@@ -16,7 +16,11 @@ import java.time.Duration;
 @ConfigurationProperties(prefix = "ipmeld")
 public class IpMeldProperties {
 
-    /** Set to false to disable the client bean entirely. */
+    /**
+     * Set to false to use a no-op client instead: lookups always return
+     * "unknown" and no requests are made. The bean still exists, so
+     * injection points need no changes (handy for local development).
+     */
     private boolean enabled = true;
 
     /** Base URL of the ipmeld service, without a trailing slash. */
