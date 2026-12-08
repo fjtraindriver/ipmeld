@@ -65,7 +65,7 @@ dependencies {
 ```yaml
 ipmeld:
   base-url: http://127.0.0.1:8080   # ipmeld 服务地址
-  token: your-token                  # 服务端设了 IPMELD_TOKEN / IPMELD_REQUIRE_TOKEN 时才需要
+  token: your-token                  # 仅当服务端 IPMELD_REQUIRE_TOKEN=true（查询接口也验令牌）时才需要，与服务端 IPMELD_TOKEN 保持一致；服务端只设 IPMELD_TOKEN 时那是管理接口的令牌，客户端不用配
   # enabled: false                   # 改用空实现：查询一律返回"未知"、不发请求，Bean 仍在，业务代码不用改（适合本地开发）
   # connect-timeout: 100ms
   # read-timeout: 300ms
