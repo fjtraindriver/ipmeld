@@ -51,7 +51,7 @@ bash scripts/download-data.sh ./data        # 手动下载数据（或开启自�
 IPMELD_DATA_DIR=./data IPMELD_TOKEN=your-token ./ipmeld
 ```
 
-**从源码**：`go run ./cmd/ipmeld`，要求 Go 1.24+。
+**从源码**：`go run ./cmd/ipmeld`，要求 Go 1.26+。
 
 ### 配置（环境变量）
 
