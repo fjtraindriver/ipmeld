@@ -131,6 +131,20 @@ data/
 
 `200 {"status":"ok"}`，引擎未加载时返回 503。
 
+## Java 客户端（Spring Boot Starter）
+
+Spring Boot 项目不必裸调 HTTP：仓库内置客户端 [`clients/java`](clients/java/README.md)，经 JitPack 引入——
+
+```xml
+<dependency>
+    <groupId>com.github.fjtraindriver.ipmeld</groupId>
+    <artifactId>ipmeld-client</artifactId>
+    <version>v0.2.0</version>
+</dependency>
+```
+
+注入 `IpMeldClient` 后调 `lookup(ip)` 即可：**永不抛异常**（服务不可达一律降级为"未知"）、连接 100 ms / 读取 300 ms 短超时、Caffeine 本地缓存，失败不缓存。用量与配置见客户端 README。
+
 ## Deployment
 
 The recommended setup is the published GHCR image with Docker Compose (see above) — no source checkout needed: the service binds to localhost, downloads its databases on first boot, updates them daily, and is meant to sit behind the provided [nginx configuration](deploy/nginx.conf). A single static binary is also available via `make build`.

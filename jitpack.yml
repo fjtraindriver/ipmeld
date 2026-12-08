@@ -1,0 +1,3 @@
+# JitPack build config: builds the Java client under clients/java.
+jdk:
+  - openjdk17
