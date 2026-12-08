@@ -11,7 +11,11 @@
 
 ## 引入（JitPack）
 
-本仓库是多模块结构，JitPack 按 tag 构建：
+本仓库经 [JitPack](https://jitpack.io) 按 git tag 构建分发，**版本号就是仓库的 tag**（如 `v0.2.1`）。JitPack 不是 Maven Central，不声明它的仓库地址就拉不到。
+
+### Maven
+
+在**你项目的** pom.xml 里加两段（仓库声明不能省）：
 
 ```xml
 <repositories>
@@ -21,12 +25,38 @@
     </repository>
 </repositories>
 
-<dependency>
-    <groupId>com.github.fjtraindriver.ipmeld</groupId>
-    <artifactId>ipmeld-client</artifactId>
-    <version>v0.2.1</version> <!-- 换成你要用的仓库 tag -->
-</dependency>
+<dependencies>
+    <dependency>
+        <groupId>com.github.fjtraindriver.ipmeld</groupId>
+        <artifactId>ipmeld-client</artifactId>
+        <version>v0.2.1</version> <!-- 换成你要用的仓库 tag -->
+    </dependency>
+</dependencies>
 ```
+
+**用了镜像仓库的注意**：如果你的 `~/.m2/settings.xml` 里配了阿里云等镜像且 `<mirrorOf>*</mirrorOf>`，它会把发往 jitpack.io 的请求也劫走，必须排除：
+
+```xml
+<mirrorOf>*,!jitpack.io</mirrorOf>
+```
+
+### Gradle
+
+```groovy
+repositories {
+    mavenCentral()
+    maven { url 'https://jitpack.io' }
+}
+dependencies {
+    implementation 'com.github.fjtraindriver.ipmeld:ipmeld-client:v0.2.1'
+}
+```
+
+### 常见问题
+
+- **报错只在自己的私服/镜像里找、找不到这个包**：jitpack 仓库没声明，或被 `mirrorOf=*` 劫持，按上面两处检查。
+- **`This failure was cached in the local repository`**：之前失败的解析结果被 Maven 缓存了，修好配置后用 `mvn -U` 强制刷新，或删掉本地仓库的 `com/github/fjtraindriver/ipmeld` 目录再构建；IDEA 里在 Maven 面板勾选强制更新后 Reload。
+- **第一次拉某个新版本很慢或短暂 404**：JitPack 是在第一次请求时才按 tag 现场构建，一般 1~3 分钟，稍等重试即可；构建状态可在 https://jitpack.io/#fjtraindriver/ipmeld 查看。
 
 要求：Spring Boot 3.x、Java 17+。
 

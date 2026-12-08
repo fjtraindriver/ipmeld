@@ -134,15 +134,24 @@ data/
 
 ## Java 客户端（Spring Boot Starter）
 
-Spring Boot 项目不必裸调 HTTP：仓库内置客户端 [`clients/java`](clients/java/README.md)，经 JitPack 引入——
+Spring Boot 项目不必裸调 HTTP：仓库内置客户端 [`clients/java`](clients/java/README.md)，经 JitPack 引入——注意 JitPack 不是 Maven Central，**仓库声明和依赖两段都要加**：
 
 ```xml
+<repositories>
+    <repository>
+        <id>jitpack.io</id>
+        <url>https://jitpack.io</url>
+    </repository>
+</repositories>
+
 <dependency>
     <groupId>com.github.fjtraindriver.ipmeld</groupId>
     <artifactId>ipmeld-client</artifactId>
     <version>v0.2.1</version>
 </dependency>
 ```
+
+（用了阿里云等镜像的还要在 settings.xml 里把 jitpack.io 从 `mirrorOf` 中排除，详见客户端 README 的引入说明与常见问题。）
 
 注入 `IpMeldClient` 后调 `lookup(ip)` 即可：**永不抛异常**（服务不可达一律降级为"未知"）、连接 100 ms / 读取 300 ms 短超时、Caffeine 本地缓存，失败不缓存。没有服务的环境（如本地开发）配 `ipmeld.enabled=false` 即切换为空实现，查询一律返回"未知"，Bean 照常存在、业务代码不用改。用量与配置见客户端 README。
 
