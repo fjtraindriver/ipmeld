@@ -5,10 +5,12 @@
 package update
 
 import (
+	"bufio"
 	"compress/gzip"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"io"
 	"log"
@@ -29,6 +31,13 @@ import (
 const (
 	dbipURLTemplate = "https://download.db-ip.com/free/dbip-%s-lite-%s.mmdb.gz"
 	xdbURLTemplate  = "https://raw.githubusercontent.com/lionsoul2014/ip2region/master/data/%s"
+
+	// HistoryFile is the append-only JSONL log of update checks kept in the
+	// data directory, so a failure can still be traced after a restart
+	// (the in-memory Status only holds the most recent check).
+	HistoryFile = "update-history.jsonl"
+	// MaxHistoryEntries caps HistoryFile; older entries are dropped.
+	MaxHistoryEntries = 100
 )
 
 type Status struct {
@@ -37,6 +46,23 @@ type Status struct {
 	LastSuccess time.Time `json:"last_success,omitempty"`
 	LastError   string    `json:"last_error,omitempty"`
 	Updated     []string  `json:"updated,omitempty"`
+}
+
+// StepResult is the outcome of checking one database file.
+type StepResult struct {
+	Name    string `json:"name"`
+	Updated bool   `json:"updated"`
+	Error   string `json:"error,omitempty"`
+}
+
+// HistoryEntry is one persisted update check, one JSON line in HistoryFile.
+type HistoryEntry struct {
+	CheckedAt  time.Time    `json:"checked_at"`
+	DurationMs int64        `json:"duration_ms"`
+	Success    bool         `json:"success"`
+	Updated    []string     `json:"updated,omitempty"`
+	Errors     []string     `json:"errors,omitempty"`
+	Steps      []StepResult `json:"steps"`
 }
 
 type Updater struct {
@@ -96,20 +122,24 @@ func (u *Updater) Loop(ctx context.Context, every time.Duration, onStart bool) {
 }
 
 // Run performs one full check of all four databases. It is safe to call
-// concurrently; overlapping calls are serialized.
+// concurrently; overlapping calls are serialized. Every run — successful,
+// partially failed or fully failed — is appended to HistoryFile so the
+// failure remains traceable after a restart.
 func (u *Updater) Run(ctx context.Context) error {
 	u.runMu.Lock()
 	defer u.runMu.Unlock()
 
+	started := time.Now()
 	u.setStatus(func(s *Status) {
 		s.Running = true
-		s.LastCheck = time.Now()
+		s.LastCheck = started
 		s.Updated = nil
 	})
 	defer u.setStatus(func(s *Status) { s.Running = false })
 
 	var updated []string
 	var errs []string
+	var results []StepResult
 	steps := []struct {
 		name string
 		fn   func(context.Context) (bool, error)
@@ -121,21 +151,29 @@ func (u *Updater) Run(ctx context.Context) error {
 	}
 	for _, step := range steps {
 		changed, err := step.fn(ctx)
+		res := StepResult{Name: step.name, Updated: changed}
 		if err != nil {
+			res.Error = err.Error()
 			errs = append(errs, fmt.Sprintf("%s: %v", step.name, err))
 			log.Printf("update: %s: %v", step.name, err)
+			results = append(results, res)
 			continue
 		}
 		if changed {
 			updated = append(updated, step.name)
 			log.Printf("update: %s updated", step.name)
 		}
+		results = append(results, res)
 	}
 
 	if len(updated) > 0 && u.reload != nil {
 		if err := u.reload(); err != nil {
+			log.Printf("update: reload: %v", err)
 			errs = append(errs, fmt.Sprintf("reload: %v", err))
 		}
+	}
+	if len(errs) == 0 && len(updated) == 0 {
+		log.Printf("update: check completed, no databases changed")
 	}
 
 	u.setStatus(func(s *Status) {
@@ -147,10 +185,127 @@ func (u *Updater) Run(ctx context.Context) error {
 			s.LastError = strings.Join(errs, "; ")
 		}
 	})
+
+	entry := HistoryEntry{
+		CheckedAt:  started,
+		DurationMs: time.Since(started).Milliseconds(),
+		Success:    len(errs) == 0,
+		Updated:    updated,
+		Errors:     errs,
+		Steps:      results,
+	}
+	if err := u.appendHistory(entry); err != nil {
+		// History is an audit aid only; losing it must not fail the check.
+		log.Printf("update: write history: %v", err)
+	}
+
 	if len(errs) > 0 {
 		return fmt.Errorf("%s", strings.Join(errs, "; "))
 	}
 	return nil
+}
+
+// HistoryPath returns the full path of the persisted update history.
+func (u *Updater) HistoryPath() string {
+	return filepath.Join(u.dir, HistoryFile)
+}
+
+// appendHistory appends one entry as a JSON line and trims the file to the
+// most recent MaxHistoryEntries entries. Callers must hold runMu (Run does).
+func (u *Updater) appendHistory(entry HistoryEntry) error {
+	if err := os.MkdirAll(u.dir, 0o755); err != nil {
+		return err
+	}
+	line, err := json.Marshal(entry)
+	if err != nil {
+		return err
+	}
+	f, err := os.OpenFile(u.HistoryPath(), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	if err != nil {
+		return err
+	}
+	if _, err := f.Write(append(line, '\n')); err != nil {
+		_ = f.Close()
+		return err
+	}
+	if err := f.Close(); err != nil {
+		return err
+	}
+	return u.trimHistory()
+}
+
+func (u *Updater) trimHistory() error {
+	lines, err := readHistoryLines(u.HistoryPath())
+	if err != nil {
+		return err
+	}
+	if len(lines) <= MaxHistoryEntries {
+		return nil
+	}
+	lines = lines[len(lines)-MaxHistoryEntries:]
+	tmp, err := os.CreateTemp(u.dir, ".history-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	for _, l := range lines {
+		if _, err := tmp.WriteString(l + "\n"); err != nil {
+			_ = tmp.Close()
+			return err
+		}
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), u.HistoryPath())
+}
+
+func readHistoryLines(path string) ([]string, error) {
+	f, err := os.Open(path)
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	var lines []string
+	sc := bufio.NewScanner(f)
+	sc.Buffer(make([]byte, 0, 64*1024), 4*1024*1024)
+	for sc.Scan() {
+		if l := strings.TrimSpace(sc.Text()); l != "" {
+			lines = append(lines, l)
+		}
+	}
+	return lines, sc.Err()
+}
+
+// History returns persisted entries, newest first. limit <= 0 means 20;
+// the result never exceeds MaxHistoryEntries. A missing history file is
+// an empty history, not an error; corrupt lines are skipped.
+func (u *Updater) History(limit int) ([]HistoryEntry, error) {
+	if limit <= 0 {
+		limit = 20
+	}
+	if limit > MaxHistoryEntries {
+		limit = MaxHistoryEntries
+	}
+	lines, err := readHistoryLines(u.HistoryPath())
+	if err != nil {
+		return nil, err
+	}
+	var out []HistoryEntry
+	for i := len(lines) - 1; i >= 0 && len(out) < limit; i-- {
+		var e HistoryEntry
+		if err := json.Unmarshal([]byte(lines[i]), &e); err != nil {
+			continue
+		}
+		out = append(out, e)
+	}
+	if out == nil {
+		out = []HistoryEntry{}
+	}
+	return out, nil
 }
 
 // --- DB-IP ----------------------------------------------------------------

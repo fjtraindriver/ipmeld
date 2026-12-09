@@ -175,6 +175,9 @@ func (s *Server) handleVersion(w http.ResponseWriter, r *http.Request) {
 	}
 	if s.updater != nil {
 		out["update"] = s.updater.Status()
+		if hist, err := s.updater.History(20); err == nil {
+			out["update_history"] = hist
+		}
 	}
 	writeJSON(w, http.StatusOK, out)
 }

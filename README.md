@@ -85,12 +85,15 @@ data/
 ├── ip2region_v6.xdb      # ip2region IPv6（可选）
 ├── dbip-city-lite.mmdb   # DB-IP City Lite（必需）
 ├── dbip-asn-lite.mmdb    # DB-IP ASN Lite（可选）
+├── update-history.jsonl  # 更新检查历史（每次一行 JSON，保留最近 100 条）
 └── backup/               # 每次更新前的旧版备份（保留最近 2 份）
 ```
 
 更新流程：定时（或手动触发）→ 下载到临时文件 → 打开校验 + 样本 IP 断言 → 与现文件比 SHA-256，无变化跳过 → 旧文件移入 `backup/` → 新文件原子改名就位 → 构建新引擎并热切换。任何一步失败都不会影响正在服务的旧数据。
 
 手动触发：`POST /v1/admin/update`（异步，`?wait=true` 同步等待），或 `POST /v1/admin/reload`（仅重新加载数据目录中的文件）。
+
+更新失败排查：每次检查（成功、部分失败、无变化都算）都会追加一行到数据目录的 `update-history.jsonl`，字段含 `checked_at`、`duration_ms`、`success`、`updated`、`errors` 与逐库的 `steps[{name,updated,error}]`，保留最近 100 条，服务重启不丢；进程日志（`docker logs`）同步打印逐库失败与 reload 失败。`GET /v1/version` 的 `update_history` 也会带回最近 20 条，不登服务器也能看。注意内存里的 `update.last_error` 只保留最近一次，会被下一次检查覆盖，追溯旧失败以 history 文件为准。
 
 ## API
 
@@ -126,7 +129,7 @@ data/
 
 ### `GET /v1/version`
 
-返回服务版本、各数据库文件的大小/更新时间（MMDB 含构建时间）与自动更新状态（上次检查/成功时间、最近一次更新了哪些库）。
+返回服务版本、各数据库文件的大小/更新时间（MMDB 含构建时间）与自动更新状态（上次检查/成功时间、最近一次更新了哪些库），以及 `update_history`：最近 20 条落盘的更新检查记录（完整历史见数据目录 `update-history.jsonl`，最近 100 条）。
 
 ### `GET /healthz`
 
